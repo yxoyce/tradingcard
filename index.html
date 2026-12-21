@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>電子小卡冊</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 出錯時會在最上方顯示訊息，方便複製 -->
+  <div id="errorBox" hidden>
+    <p id="errorText"></p>
+    <button type="button" id="errorClose">關閉</button>
+  </div>
+
+  <main>
+    <!-- 圖鑑 -->
+    <section id="view-gallery" class="view">
+      <header><h1>圖鑑</h1><span id="totalCount"></span></header>
+      <div id="emptyHint" hidden>還沒有卡片，按下方「新增」開始收藏。</div>
+      <div id="grid"></div>
+      <div id="pager">
+        <button type="button" id="prevPage">‹ 上一頁</button>
+        <span id="pageLabel"></span>
+        <button type="button" id="nextPage">下一頁 ›</button>
+      </div>
+    </section>
+
+    <!-- 新增 -->
+    <section id="view-add" class="view" hidden>
+      <header><h1>新增卡片</h1></header>
+      <form id="addForm">
+        <div class="pickers">
+          <label class="pick">📷 拍照
+            <input type="file" id="cameraInput" accept="image/*" capture="environment">
+          </label>
+          <label class="pick">🖼️ 從相簿選
+            <input type="file" id="albumInput" accept="image/*" multiple>
+          </label>
+        </div>
+        <div id="previews"></div>
+        <p class="hint">同一批照片會套用下面相同的資料。</p>
+
+        <label for="memberSelect">成員</label>
+        <div class="row">
+          <select id="memberSelect"></select>
+          <button type="button" data-add="members">＋新增</button>
+        </div>
+
+        <label for="typeSelect">類型</label>
+        <div class="row">
+          <select id="typeSelect"></select>
+          <button type="button" data-add="types">＋新增</button>
+        </div>
+
+        <label for="workSelect">來源：作品（可不選）</label>
+        <div class="row">
+          <select id="workSelect"></select>
+          <button type="button" data-add="works">＋新增</button>
+        </div>
+
+        <label for="sourceItem">來源：品項（可不填）</label>
+        <input type="text" id="sourceItem" placeholder="例如：初回版特典" maxlength="60">
+
+        <span class="label">喜愛程度</span>
+        <div id="stars" role="group" aria-label="喜愛程度"></div>
+
+        <button type="submit" id="saveButton" class="primary">儲存</button>
+      </form>
+    </section>
+
+    <!-- 設定 -->
+    <section id="view-settings" class="view" hidden>
+      <header><h1>設定</h1></header>
+      <p>成員、類型、作品的改名功能會在下一步加入。目前可以在「新增」頁按「＋新增」建立。</p>
+      <p>卡片只存在這支手機的這個瀏覽器裡。目前還沒有備份功能，請保留相簿中的原始照片。</p>
+    </section>
+  </main>
+
+  <nav>
+    <button type="button" data-view="gallery" class="active">▦<span>圖鑑</span></button>
+    <button type="button" data-view="add">＋<span>新增</span></button>
+    <button type="button" data-view="settings">⚙<span>設定</span></button>
+  </nav>
+
+  <!-- 放大檢視 -->
+  <dialog id="viewer">
+    <img id="viewerImage" alt="小卡大圖">
+    <div id="viewerInfo"></div>
+    <div class="actions">
+      <button type="button" id="deleteButton" class="danger">刪除</button>
+      <button type="button" id="closeViewer" class="primary">關閉</button>
+    </div>
+  </dialog>
+
+  <!-- 新增成員／類型／作品 -->
+  <dialog id="nameDialog">
+    <form id="nameForm">
+      <h2 id="nameTitle"></h2>
+      <input type="text" id="nameInput" maxlength="40" required>
+      <div id="kindRow">
+        <label for="kindSelect">作品種類</label>
+        <select id="kindSelect">
+          <option value="single">單曲</option>
+          <option value="concert">演唱會</option>
+          <option value="other">其他</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" id="nameCancel">取消</button>
+        <button type="submit" class="primary">加入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
