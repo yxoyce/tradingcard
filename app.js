@@ -11,6 +11,9 @@ const state = {
   pending: [],     // 選好但還沒儲存的照片
   viewing: null,   // 正在放大看的卡片
   expand: false,   // 是否展開複數
+  filter: { member: '', type: '', work: '', rating: '' },
+  sort: 'newest',
+  viewList: [],    // 放大檢視時可以滑動的範圍
 };
 
 // ---------- 錯誤訊息 ----------
@@ -53,9 +56,29 @@ let thumbUrls = [];
 // 舊版存的卡片沒有數量欄位，當作 1
 const quantityOf = (card) => card.quantity || 1;
 
+// 依照篩選條件和排序，回傳要顯示的卡片
+function visibleCards() {
+  const { member, type, work, rating } = state.filter;
+  const list = state.cards.filter((card) =>
+    (!member || card.memberId === member) &&
+    (!type || card.typeId === type) &&
+    (!work || (work === 'none' ? !card.workId : card.workId === work)) &&
+    (!rating || card.rating === Number(rating)));
+  const compare = {
+    newest: (a, b) => b.createdAt - a.createdAt,
+    oldest: (a, b) => a.createdAt - b.createdAt,
+    ratingHigh: (a, b) => b.rating - a.rating || b.createdAt - a.createdAt,
+    ratingLow: (a, b) => a.rating - b.rating || b.createdAt - a.createdAt,
+  };
+  return list.sort(compare[state.sort]);
+}
+
+const filterCount = () => Object.values(state.filter).filter(Boolean).length;
+
 function galleryEntries() {
-  if (!state.expand) return state.cards;
-  return state.cards.flatMap((card) => Array(quantityOf(card)).fill(card));
+  const cards = visibleCards();
+  if (!state.expand) return cards;
+  return cards.flatMap((card) => Array(quantityOf(card)).fill(card));
 }
 
 function renderGallery() {
@@ -90,12 +113,19 @@ function renderGallery() {
     return slot;
   });
 
-  const total = state.cards.reduce((sum, card) => sum + quantityOf(card), 0);
+  const shown = visibleCards();
+  const total = shown.reduce((sum, card) => sum + quantityOf(card), 0);
+  const filtered = filterCount() > 0;
+  $('filterButton').classList.toggle('active', filtered);
+  $('filterButton').textContent = filtered ? `篩選中（${filterCount()}）` : '篩選排序';
+  $('emptyHint').textContent = state.cards.length
+    ? '沒有符合條件的卡片，按「篩選中」可以清除條件。'
+    : '還沒有卡片，按下方「新增」開始收藏。';
   $('grid').replaceChildren(...cells);
   $('grid').hidden = entries.length === 0;
   $('emptyHint').hidden = entries.length !== 0;
   $('pager').hidden = entries.length === 0;
-  $('totalCount').textContent = `${state.cards.length} 款・共 ${total} 張`;
+  $('totalCount').textContent = `${filtered ? '符合 ' : ''}${shown.length} 款・共 ${total} 張`;
   $('pageLabel').textContent = `${state.page + 1} / ${pages}`;
   $('prevPage').disabled = state.page === 0;
   $('nextPage').disabled = state.page === pages - 1;
@@ -129,10 +159,10 @@ function showCard(card) {
   viewerUrl = URL.createObjectURL(card.image);
   $('viewerImage').src = viewerUrl;
 
-  const index = state.cards.indexOf(card);
-  $('cardPosition').textContent = `${index + 1} / ${state.cards.length}`;
+  const index = state.viewList.indexOf(card);
+  $('cardPosition').textContent = `${index + 1} / ${state.viewList.length}`;
   $('prevCard').disabled = index === 0;
-  $('nextCard').disabled = index === state.cards.length - 1;
+  $('nextCard').disabled = index === state.viewList.length - 1;
 
   const source = [nameOf('works', card.workId), card.sourceItem].filter(Boolean).join('／');
   const lines = [
@@ -152,13 +182,14 @@ function showCard(card) {
 }
 
 function openViewer(card) {
+  state.viewList = visibleCards();
   showCard(card);
   $('viewer').showModal();
 }
 
 // step：1 是下一張，-1 是上一張
 function moveCard(step) {
-  const next = state.cards[state.cards.indexOf(state.viewing) + step];
+  const next = state.viewList[state.viewList.indexOf(state.viewing) + step];
   if (next) showCard(next);
 }
 $('prevCard').onclick = () => moveCard(-1);
@@ -325,6 +356,7 @@ $('editForm').onsubmit = async (event) => {
   const updated = { ...old, ...values, updatedAt: Date.now() };
   await dbPutMany('cards', [updated]);
   state.cards[state.cards.indexOf(old)] = updated;
+  state.viewList[state.viewList.indexOf(old)] = updated;
   $('editDialog').close();
   showCard(updated);
 };
@@ -434,7 +466,7 @@ $('addForm').onsubmit = async (event) => {
     state.cards = [...records.reverse(), ...state.cards];
     state.pending.forEach((p) => URL.revokeObjectURL(p.url));
     state.pending = [];
-    state.page = 0;
+    resetFilter(); // 避免剛新增的卡被篩選條件藏起來
     // 成員、類型、作品、星數保留，方便連續新增
     addFields.set({ ...fields, sourceItem: '', quantity: 1, acquiredAt: null, note: '' });
     renderGallery();
@@ -444,6 +476,73 @@ $('addForm').onsubmit = async (event) => {
     renderPreviews();
   }
 };
+
+// ---------- 篩選與排序 ----------
+function resetFilter() {
+  state.filter = { member: '', type: '', work: '', rating: '' };
+  state.page = 0;
+}
+
+function fillFilter(id, items, selected, extra = []) {
+  $(id).replaceChildren(
+    new Option('不限', ''),
+    ...extra,
+    ...items.map((item) => new Option(item.name, item.id)),
+  );
+  $(id).value = selected;
+}
+
+$('filterButton').onclick = () => {
+  fillFilter('filterMember', state.members, state.filter.member);
+  fillFilter('filterType', state.types, state.filter.type);
+  fillFilter('filterWork', state.works, state.filter.work, [new Option('未指定作品', 'none')]);
+  $('filterRating').value = state.filter.rating;
+  $('sortSelect').value = state.sort;
+  $('filterDialog').showModal();
+};
+
+$('filterForm').onsubmit = (event) => {
+  event.preventDefault();
+  state.filter = {
+    member: $('filterMember').value,
+    type: $('filterType').value,
+    work: $('filterWork').value,
+    rating: $('filterRating').value,
+  };
+  state.sort = $('sortSelect').value;
+  state.page = 0;
+  $('filterDialog').close();
+  renderGallery();
+};
+
+$('filterClear').onclick = () => {
+  resetFilter();
+  $('filterDialog').close();
+  renderGallery();
+};
+
+// ---------- 統計（計算全部卡片，不受篩選影響） ----------
+$('statsButton').onclick = () => {
+  const sum = (cards) => cards.reduce((n, card) => n + quantityOf(card), 0);
+  $('statsTotal').textContent = `總共 ${state.cards.length} 款、${sum(state.cards)} 張`;
+  const rows = state.members
+    .map((member) => {
+      const cards = state.cards.filter((c) => c.memberId === member.id);
+      return [member.name, cards.length, sum(cards)];
+    })
+    .sort((a, b) => b[2] - a[2]);
+  $('statsBody').replaceChildren(...rows.map((values) => {
+    const tr = document.createElement('tr');
+    values.forEach((value) => {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.append(td);
+    });
+    return tr;
+  }));
+  $('statsDialog').showModal();
+};
+$('statsClose').onclick = () => $('statsDialog').close();
 
 // ---------- 啟動 ----------
 async function loadData() {

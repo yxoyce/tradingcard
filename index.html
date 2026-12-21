@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>電子小卡冊</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <!-- 出錯時會在最上方顯示訊息，方便複製 -->
@@ -18,7 +18,11 @@
     <!-- 圖鑑 -->
     <section id="view-gallery" class="view">
       <header><h1>圖鑑</h1><span id="totalCount"></span></header>
-      <label class="toggle"><input type="checkbox" id="expandToggle"> 展開複數（有幾張就顯示幾格）</label>
+      <div class="toolbar">
+        <label class="toggle"><input type="checkbox" id="expandToggle"> 展開複數</label>
+        <button type="button" id="filterButton">篩選排序</button>
+        <button type="button" id="statsButton">統計</button>
+      </div>
       <div id="emptyHint" hidden>還沒有卡片，按下方「新增」開始收藏。</div>
       <div id="grid"></div>
       <div id="pager">
@@ -56,12 +60,14 @@
         <h2>備份</h2>
         <p>匯出會把所有卡片、照片和名單存成一個檔案。建議每次大量新增後匯出一次，並另外存到雲端硬碟。</p>
         <button type="button" id="exportButton" class="primary">匯出備份</button>
+        <button type="button" id="prepareShare">① 備份到雲端硬碟</button>
+        <button type="button" id="shareButton" class="primary" hidden>② 按這裡，選「雲端硬碟」</button>
         <label class="pick">匯入備份（會取代現有資料）
           <input type="file" id="importInput">
         </label>
         <p id="backupStatus" class="hint" role="status"></p>
         <p class="hint">成員、類型、作品的改名功能會在之後加入。</p>
-        <p class="hint">版本 2</p>
+        <p class="hint">版本 3</p>
       </div>
     </section>
   </main>
@@ -140,6 +146,50 @@
     <textarea data-field="note" aria-label="備註" rows="3" maxlength="500"></textarea>
   </template>
 
+  <!-- 篩選與排序 -->
+  <dialog id="filterDialog">
+    <form id="filterForm" class="fields">
+      <h2>篩選與排序</h2>
+      <label for="filterMember">成員</label>
+      <select id="filterMember"></select>
+      <label for="filterType">類型</label>
+      <select id="filterType"></select>
+      <label for="filterWork">來源（作品）</label>
+      <select id="filterWork"></select>
+      <label for="filterRating">星數</label>
+      <select id="filterRating">
+        <option value="">不限</option>
+        <option value="5">5 星</option>
+        <option value="4">4 星</option>
+        <option value="3">3 星</option>
+        <option value="2">2 星</option>
+        <option value="1">1 星</option>
+      </select>
+      <label for="sortSelect">排序</label>
+      <select id="sortSelect">
+        <option value="newest">新增時間：新到舊</option>
+        <option value="oldest">新增時間：舊到新</option>
+        <option value="ratingHigh">星數：高到低</option>
+        <option value="ratingLow">星數：低到高</option>
+      </select>
+      <div class="actions">
+        <button type="button" id="filterClear">清除條件</button>
+        <button type="submit" class="primary">套用</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 統計 -->
+  <dialog id="statsDialog">
+    <h2>統計</h2>
+    <p id="statsTotal"></p>
+    <table>
+      <thead><tr><th>成員</th><th>款數</th><th>張數</th></tr></thead>
+      <tbody id="statsBody"></tbody>
+    </table>
+    <div class="actions"><button type="button" id="statsClose" class="primary">關閉</button></div>
+  </dialog>
+
   <!-- 新增成員／類型／作品 -->
   <dialog id="nameDialog">
     <form id="nameForm">
@@ -160,8 +210,8 @@
     </form>
   </dialog>
 
-  <script src="db.js?v=2"></script>
-  <script src="app.js?v=2"></script>
-  <script src="backup.js?v=2"></script>
+  <script src="db.js?v=3"></script>
+  <script src="app.js?v=3"></script>
+  <script src="backup.js?v=3"></script>
 </body>
 </html>

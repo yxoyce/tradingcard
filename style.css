@@ -233,3 +233,11 @@ textarea, input[type="date"] { width: 100%; }
 
 /* 按鈕固定在放大視窗底部 */
 #viewer .actions { position: sticky; bottom: -14px; background: var(--panel); padding: 8px 0; }
+
+/* ---------- 第 3 版新增 ---------- */
+.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.toolbar .toggle { flex: 1; margin: 0; }
+.toolbar button.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+th, td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+th:first-child, td:first-child { text-align: left; word-break: break-word; }

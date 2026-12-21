@@ -20,9 +20,10 @@ function dataUrlToBlob(dataUrl) {
 }
 
 // ---------- 匯出 ----------
-$('exportButton').onclick = async () => {
-  $('exportButton').disabled = true;
-  try {
+const SHARE_LIMIT = 50 * 1024 * 1024; // Chrome 分享檔案的上限
+
+// 把全部資料打包成一段一段的內容
+async function buildBackupParts() {
     const header = {
       app: BACKUP_APP,
       schemaVersion: SCHEMA_VERSION,
@@ -43,10 +44,20 @@ $('exportButton').onclick = async () => {
       }) + '\n';
       parts.push(new Blob([line]));
     }
+    return parts;
+}
 
-    const d = new Date();
-    const two = (n) => String(n).padStart(2, '0');
-    const name = `photocard-backup-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.cardbackup`;
+function backupName(extension) {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `photocard-backup-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${extension}`;
+}
+
+$('exportButton').onclick = async () => {
+  $('exportButton').disabled = true;
+  try {
+    const parts = await buildBackupParts();
+    const name = backupName('cardbackup');
     const url = URL.createObjectURL(new Blob(parts, { type: 'application/octet-stream' }));
     const link = document.createElement('a');
     link.href = url;
@@ -61,10 +72,60 @@ $('exportButton').onclick = async () => {
   }
 };
 
+// ---------- 分享到雲端硬碟 ----------
+// 分成兩個按鈕：打包需要時間，而瀏覽器規定「分享」要在按下按鈕後馬上執行
+let shareFile = null;
+
+$('prepareShare').onclick = async () => {
+  $('prepareShare').disabled = true;
+  $('shareButton').hidden = true;
+  try {
+    let blob = new Blob(await buildBackupParts());
+    // 壓縮讓檔案變小（匯入時會自動解開）
+    if (window.CompressionStream) {
+      $('backupStatus').textContent = '壓縮中…';
+      blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    }
+    const size = (blob.size / 1024 / 1024).toFixed(1);
+    shareFile = new File([blob], backupName('txt'), { type: 'text/plain' });
+
+    if (blob.size > SHARE_LIMIT) {
+      $('backupStatus').textContent = `備份有 ${size} MB，超過分享上限 50 MB。請改按「匯出備份」，再用雲端硬碟 App 上傳。`;
+    } else if (!navigator.canShare || !navigator.canShare({ files: [shareFile] })) {
+      $('backupStatus').textContent = '這個瀏覽器不支援分享檔案。請改按「匯出備份」，再用雲端硬碟 App 上傳。';
+    } else {
+      $('backupStatus').textContent = `打包好了（${size} MB）。請按下面的按鈕。`;
+      $('shareButton').hidden = false;
+    }
+  } finally {
+    $('prepareShare').disabled = false;
+  }
+};
+
+$('shareButton').onclick = async () => {
+  try {
+    await navigator.share({ files: [shareFile] });
+    $('backupStatus').textContent = `已交給您選的 App。請到雲端硬碟確認有這個檔案：${shareFile.name}`;
+    $('shareButton').hidden = true;
+    shareFile = null;
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      $('backupStatus').textContent = '已取消分享，可以再按一次。';
+      return;
+    }
+    $('backupStatus').textContent = '分享失敗。請改按「匯出備份」，再用雲端硬碟 App 上傳。';
+    throw error;
+  }
+};
+
 // ---------- 匯入 ----------
 // 一行一行讀，不必把整個檔案一次讀進來
 async function readLines(file, onLine) {
-  const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  // 壓縮檔的開頭固定是 1f 8b
+  const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  let stream = file.stream();
+  if (head[0] === 0x1f && head[1] === 0x8b) stream = stream.pipeThrough(new DecompressionStream('gzip'));
+  const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
   let pieces = [];
   for (;;) {
     const { value, done } = await reader.read();
@@ -125,7 +186,7 @@ $('importInput').onchange = async (event) => {
     await dbReplaceAll(data);
     await loadData();
     addFields.set({});
-    state.page = 0;
+    resetFilter();
     renderGallery();
     $('backupStatus').textContent = `還原完成，共 ${state.cards.length} 款卡片。`;
   } catch (error) {
