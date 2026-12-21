@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>電子小卡冊</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <!-- 出錯時會在最上方顯示訊息，方便複製 -->
@@ -18,6 +18,7 @@
     <!-- 圖鑑 -->
     <section id="view-gallery" class="view">
       <header><h1>圖鑑</h1><span id="totalCount"></span></header>
+      <label class="toggle"><input type="checkbox" id="expandToggle"> 展開複數（有幾張就顯示幾格）</label>
       <div id="emptyHint" hidden>還沒有卡片，按下方「新增」開始收藏。</div>
       <div id="grid"></div>
       <div id="pager">
@@ -42,29 +43,7 @@
         <div id="previews"></div>
         <p class="hint">同一批照片會套用下面相同的資料。</p>
 
-        <label for="memberSelect">成員</label>
-        <div class="row">
-          <select id="memberSelect"></select>
-          <button type="button" data-add="members">＋新增</button>
-        </div>
-
-        <label for="typeSelect">類型</label>
-        <div class="row">
-          <select id="typeSelect"></select>
-          <button type="button" data-add="types">＋新增</button>
-        </div>
-
-        <label for="workSelect">來源：作品（可不選）</label>
-        <div class="row">
-          <select id="workSelect"></select>
-          <button type="button" data-add="works">＋新增</button>
-        </div>
-
-        <label for="sourceItem">來源：品項（可不填）</label>
-        <input type="text" id="sourceItem" placeholder="例如：初回版特典" maxlength="60">
-
-        <span class="label">喜愛程度</span>
-        <div id="stars" role="group" aria-label="喜愛程度"></div>
+        <div id="addFields" class="fields"></div>
 
         <button type="submit" id="saveButton" class="primary">儲存</button>
       </form>
@@ -73,8 +52,17 @@
     <!-- 設定 -->
     <section id="view-settings" class="view" hidden>
       <header><h1>設定</h1></header>
-      <p>成員、類型、作品的改名功能會在下一步加入。目前可以在「新增」頁按「＋新增」建立。</p>
-      <p>卡片只存在這支手機的這個瀏覽器裡。目前還沒有備份功能，請保留相簿中的原始照片。</p>
+      <div class="fields">
+        <h2>備份</h2>
+        <p>匯出會把所有卡片、照片和名單存成一個檔案。建議每次大量新增後匯出一次，並另外存到雲端硬碟。</p>
+        <button type="button" id="exportButton" class="primary">匯出備份</button>
+        <label class="pick">匯入備份（會取代現有資料）
+          <input type="file" id="importInput">
+        </label>
+        <p id="backupStatus" class="hint" role="status"></p>
+        <p class="hint">成員、類型、作品的改名功能會在之後加入。</p>
+        <p class="hint">版本 2</p>
+      </div>
     </section>
   </main>
 
@@ -86,13 +74,71 @@
 
   <!-- 放大檢視 -->
   <dialog id="viewer">
-    <img id="viewerImage" alt="小卡大圖">
+    <div id="viewerFrame"><img id="viewerImage" alt="小卡大圖" draggable="false"></div>
+    <div class="switcher">
+      <button type="button" id="prevCard" aria-label="上一張">‹</button>
+      <span id="cardPosition"></span>
+      <button type="button" id="nextCard" aria-label="下一張">›</button>
+    </div>
     <div id="viewerInfo"></div>
     <div class="actions">
       <button type="button" id="deleteButton" class="danger">刪除</button>
+      <button type="button" id="editButton">編輯</button>
       <button type="button" id="closeViewer" class="primary">關閉</button>
     </div>
   </dialog>
+
+  <!-- 編輯卡片 -->
+  <dialog id="editDialog">
+    <form id="editForm">
+      <h2>編輯卡片</h2>
+      <div id="editFields" class="fields"></div>
+      <div class="actions">
+        <button type="button" id="editCancel">取消</button>
+        <button type="submit" class="primary">儲存變更</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 新增與編輯共用的欄位 -->
+  <template id="fieldsTemplate">
+    <label>成員</label>
+    <div class="row">
+      <select data-field="memberId" aria-label="成員"></select>
+      <button type="button" data-add="members">＋新增</button>
+    </div>
+
+    <label>類型</label>
+    <div class="row">
+      <select data-field="typeId" aria-label="類型"></select>
+      <button type="button" data-add="types">＋新增</button>
+    </div>
+
+    <label>來源：作品（可不選）</label>
+    <div class="row">
+      <select data-field="workId" aria-label="作品"></select>
+      <button type="button" data-add="works">＋新增</button>
+    </div>
+
+    <label>來源：品項（可不填）</label>
+    <input type="text" data-field="sourceItem" aria-label="品項" placeholder="例如：初回版特典" maxlength="60">
+
+    <label>喜愛程度</label>
+    <div class="stars" role="group" aria-label="喜愛程度"></div>
+
+    <label>持有數量</label>
+    <div class="row quantity">
+      <button type="button" data-step="-1" aria-label="減少">−</button>
+      <input type="number" data-field="quantity" aria-label="持有數量" min="1" max="99" inputmode="numeric">
+      <button type="button" data-step="1" aria-label="增加">＋</button>
+    </div>
+
+    <label>取得日期（可不填）</label>
+    <input type="date" data-field="acquiredAt" aria-label="取得日期">
+
+    <label>備註（可不填）</label>
+    <textarea data-field="note" aria-label="備註" rows="3" maxlength="500"></textarea>
+  </template>
 
   <!-- 新增成員／類型／作品 -->
   <dialog id="nameDialog">
@@ -114,7 +160,8 @@
     </form>
   </dialog>
 
-  <script src="db.js"></script>
-  <script src="app.js"></script>
+  <script src="db.js?v=2"></script>
+  <script src="app.js?v=2"></script>
+  <script src="backup.js?v=2"></script>
 </body>
 </html>

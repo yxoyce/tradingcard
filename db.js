@@ -67,3 +67,24 @@ function newId() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
+
+// 用備份內容取代全部資料：全部成功才算數，失敗就維持原狀
+async function dbReplaceAll(data) {
+  const db = await openDB();
+  const names = ['cards', 'members', 'types', 'works'];
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(names, 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    try {
+      names.forEach((name) => {
+        const store = tx.objectStore(name);
+        store.clear();
+        data[name].forEach((record) => store.put(record));
+      });
+    } catch (error) {
+      tx.abort();
+      reject(error);
+    }
+  });
+}

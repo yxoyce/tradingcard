@@ -52,7 +52,7 @@ h1 { font-size: 1.25rem; margin: 0 0 10px; }
 h2 { font-size: 1.1rem; margin: 0 0 12px; }
 header span, .hint { color: var(--muted); font-size: 0.9rem; }
 
-button, select, input[type="text"] {
+button, select, input, textarea {
   font: inherit;
   color: var(--text);
   background: var(--panel);
@@ -78,9 +78,19 @@ button:disabled { opacity: 0.4; cursor: default; }
   grid-template-rows: repeat(var(--rows, 3), minmax(0, 1fr));
 }
 
+/* 每一格裡放一張固定 55:85 比例的卡片 */
+.slot {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .card {
   position: relative;
-  min-width: 0;
+  width: min(100cqw, 100cqh * 55 / 85);
+  aspect-ratio: 55 / 85;
   min-height: 0;
   padding: 0;
   overflow: hidden;
@@ -91,7 +101,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 .card span {
   position: absolute;
@@ -109,8 +119,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 #pager { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 
 /* ---------- 新增 ---------- */
-#addForm { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
-#view-add header, #view-settings { max-width: 560px; margin-left: auto; margin-right: auto; }
+#addForm, .fields { display: flex; flex-direction: column; gap: 8px; }
+#addForm, #view-add header, #view-settings header, #view-settings .fields { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; }
 
 .pickers, .row, .actions { display: flex; gap: 8px; }
 .pick {
@@ -142,15 +152,15 @@ button:disabled { opacity: 0.4; cursor: default; }
 .row select { flex: 1; min-width: 0; }
 .row button { white-space: nowrap; }
 
-#stars { display: flex; }
-#stars button {
+.stars { display: flex; }
+.stars button {
   flex: 1;
   border: 0;
   background: none;
   font-size: 2rem;
   color: var(--line);
 }
-#stars button.on { color: #e8a800; }
+.stars button.on { color: #e8a800; }
 
 #saveButton { margin-top: 8px; min-height: 56px; }
 
@@ -186,8 +196,19 @@ dialog {
   padding: 14px;
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.75); }
-#viewerImage { display: block; width: 100%; max-height: 60vh; max-height: 60dvh; object-fit: contain; }
-#viewerInfo { margin: 10px 0; line-height: 1.6; }
+#viewerFrame {
+  width: min(100%, 55vh * 55 / 85);
+  width: min(100%, 55dvh * 55 / 85);
+  aspect-ratio: 55 / 85;
+  margin: 0 auto;
+  touch-action: pan-y; /* 左右滑動交給程式處理 */
+  user-select: none;
+}
+#viewerImage { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.switcher { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.switcher button { min-width: 64px; font-size: 1.4rem; }
+#editForm .actions { margin-top: 12px; }
+#viewerInfo { margin: 10px 0; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 #nameForm input, #nameForm select { width: 100%; margin-bottom: 10px; }
 .actions button { flex: 1; }
 
@@ -200,3 +221,15 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.75); }
   align-items: center;
 }
 #errorBox p { flex: 1; margin: 0; word-break: break-all; user-select: text; }
+
+/* ---------- 第 2 版新增 ---------- */
+.toggle { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-bottom: 6px; }
+.toggle input { width: 22px; height: 22px; min-height: 0; }
+.card span { white-space: nowrap; }
+textarea, input[type="date"] { width: 100%; }
+.quantity input { flex: 1; min-width: 0; text-align: center; }
+.quantity button { min-width: 64px; font-size: 1.3rem; }
+#view-settings .pick { min-height: 56px; }
+
+/* 按鈕固定在放大視窗底部 */
+#viewer .actions { position: sticky; bottom: -14px; background: var(--panel); padding: 8px 0; }
