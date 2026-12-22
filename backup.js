@@ -53,61 +53,84 @@ function backupName(extension) {
   return `photocard-backup-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.${extension}`;
 }
 
+function downloadBackup(parts, name) {
+  const url = URL.createObjectURL(new Blob(parts, { type: 'application/octet-stream' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 $('exportButton').onclick = async () => {
   $('exportButton').disabled = true;
   try {
-    const parts = await buildBackupParts();
     const name = backupName('cardbackup');
-    const url = URL.createObjectURL(new Blob(parts, { type: 'application/octet-stream' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    $('backupStatus').textContent = `已匯出 ${state.cards.length} 款卡片，請到手機的「下載」資料夾確認：${name}`;
+    downloadBackup(await buildBackupParts(), name);
+    $('backupStatus').textContent = `已匯出 ${state.cards.length} 款卡片，請到「下載」資料夾確認：${name}`;
   } finally {
     $('exportButton').disabled = false;
   }
 };
 
-// ---------- 分享到雲端硬碟 ----------
-// 分成兩個按鈕：打包需要時間，而瀏覽器規定「分享」要在按下按鈕後馬上執行
+// ---------- 備份到雲端硬碟 ----------
+// 手機：進設定頁時先打包好，按一下就能跳出分享清單
+// 電腦：下載檔案，再自己拖進雲端硬碟
+const isPhone = /Android|iPhone|iPad/i.test(navigator.userAgent);
 let shareFile = null;
+let buildNumber = 0; // 資料有變時，丟掉舊的打包結果
 
-$('prepareShare').onclick = async () => {
-  $('prepareShare').disabled = true;
-  $('shareButton').hidden = true;
+function setCloudButton(ready) {
+  $('cloudButton').disabled = !ready;
+  $('cloudButton').textContent = ready ? '備份到雲端硬碟' : '雲端備份準備中…';
+}
+
+async function prepareShareFile() {
+  if (!isPhone) return;
+  buildNumber += 1;
+  const mine = buildNumber;
+  shareFile = null;
+  setCloudButton(false);
   try {
     let blob = new Blob(await buildBackupParts());
-    // 壓縮讓檔案變小（匯入時會自動解開）
     if (window.CompressionStream) {
-      $('backupStatus').textContent = '壓縮中…';
       blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
     }
+    if (mine !== buildNumber) return;
     const size = (blob.size / 1024 / 1024).toFixed(1);
-    shareFile = new File([blob], backupName('txt'), { type: 'text/plain' });
-
+    const file = new File([blob], backupName('txt'), { type: 'text/plain' });
     if (blob.size > SHARE_LIMIT) {
       $('backupStatus').textContent = `備份有 ${size} MB，超過分享上限 50 MB。請改按「匯出備份」，再用雲端硬碟 App 上傳。`;
-    } else if (!navigator.canShare || !navigator.canShare({ files: [shareFile] })) {
+    } else if (!navigator.canShare || !navigator.canShare({ files: [file] })) {
       $('backupStatus').textContent = '這個瀏覽器不支援分享檔案。請改按「匯出備份」，再用雲端硬碟 App 上傳。';
     } else {
-      $('backupStatus').textContent = `打包好了（${size} MB）。請按下面的按鈕。`;
-      $('shareButton').hidden = false;
+      shareFile = file;
+      $('backupStatus').textContent = `雲端備份已準備好（${size} MB）。`;
     }
   } finally {
-    $('prepareShare').disabled = false;
+    if (mine === buildNumber) setCloudButton(true);
   }
-};
+}
 
-$('shareButton').onclick = async () => {
+document.querySelector('nav [data-view="settings"]').addEventListener('click', prepareShareFile);
+
+$('cloudButton').onclick = async () => {
+  if (!isPhone) {
+    const name = backupName('cardbackup');
+    downloadBackup(await buildBackupParts(), name);
+    $('backupStatus').textContent = `已下載 ${name}。請打開雲端硬碟網頁，把這個檔案拖進去。`;
+    $('driveLink').hidden = false;
+    return;
+  }
+  if (!shareFile) {
+    $('backupStatus').textContent = '目前無法分享。請改按「匯出備份」，再用雲端硬碟 App 上傳。';
+    return;
+  }
   try {
     await navigator.share({ files: [shareFile] });
     $('backupStatus').textContent = `已交給您選的 App。請到雲端硬碟確認有這個檔案：${shareFile.name}`;
-    $('shareButton').hidden = true;
-    shareFile = null;
   } catch (error) {
     if (error.name === 'AbortError') {
       $('backupStatus').textContent = '已取消分享，可以再按一次。';
@@ -148,8 +171,15 @@ async function readLines(file, onLine) {
 async function parseBackup(file) {
   let header = null;
   const cards = [];
+  let local;
   try {
-    await readLines(file, (line) => {
+    // 先把整個檔案讀進手機記憶體，避免雲端檔案讀到一半失敗
+    local = new Blob([await file.arrayBuffer()]);
+  } catch (error) {
+    throw new Error(`讀不到這個檔案（${error.name}）。請先在雲端硬碟 App 把它「下載」到手機，再匯入`);
+  }
+  try {
+    await readLines(local, (line) => {
       const data = JSON.parse(line);
       if (!header) {
         header = data;
@@ -188,6 +218,7 @@ $('importInput').onchange = async (event) => {
     addFields.set({});
     resetFilter();
     renderGallery();
+    await prepareShareFile();
     $('backupStatus').textContent = `還原完成，共 ${state.cards.length} 款卡片。`;
   } catch (error) {
     $('backupStatus').textContent = '匯入失敗，原本的資料沒有變動。';

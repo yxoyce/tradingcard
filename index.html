@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>電子小卡冊</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- 出錯時會在最上方顯示訊息，方便複製 -->
@@ -20,8 +20,27 @@
       <header><h1>圖鑑</h1><span id="totalCount"></span></header>
       <div class="toolbar">
         <label class="toggle"><input type="checkbox" id="expandToggle"> 展開複數</label>
-        <button type="button" id="filterButton">篩選排序</button>
         <button type="button" id="statsButton">統計</button>
+      </div>
+      <div id="filterBar">
+        <select id="filterMember" aria-label="篩選成員"></select>
+        <select id="filterType" aria-label="篩選類型"></select>
+        <select id="filterWork" aria-label="篩選作品"></select>
+        <select id="filterRating" aria-label="篩選星數">
+          <option value="">全部星數</option>
+          <option value="5">5 星</option>
+          <option value="4">4 星</option>
+          <option value="3">3 星</option>
+          <option value="2">2 星</option>
+          <option value="1">1 星</option>
+        </select>
+        <select id="sortSelect" aria-label="排序">
+          <option value="newest">新→舊</option>
+          <option value="oldest">舊→新</option>
+          <option value="ratingHigh">星數高→低</option>
+          <option value="ratingLow">星數低→高</option>
+        </select>
+        <button type="button" id="filterClear">清除篩選</button>
       </div>
       <div id="emptyHint" hidden>還沒有卡片，按下方「新增」開始收藏。</div>
       <div id="grid"></div>
@@ -60,14 +79,14 @@
         <h2>備份</h2>
         <p>匯出會把所有卡片、照片和名單存成一個檔案。建議每次大量新增後匯出一次，並另外存到雲端硬碟。</p>
         <button type="button" id="exportButton" class="primary">匯出備份</button>
-        <button type="button" id="prepareShare">① 備份到雲端硬碟</button>
-        <button type="button" id="shareButton" class="primary" hidden>② 按這裡，選「雲端硬碟」</button>
+        <button type="button" id="cloudButton">備份到雲端硬碟</button>
+        <a id="driveLink" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener" hidden>打開雲端硬碟網頁</a>
         <label class="pick">匯入備份（會取代現有資料）
-          <input type="file" id="importInput">
+          <input type="file" id="importInput" accept="*/*">
         </label>
         <p id="backupStatus" class="hint" role="status"></p>
         <p class="hint">成員、類型、作品的改名功能會在之後加入。</p>
-        <p class="hint">版本 3</p>
+        <p class="hint">版本 4</p>
       </div>
     </section>
   </main>
@@ -146,39 +165,6 @@
     <textarea data-field="note" aria-label="備註" rows="3" maxlength="500"></textarea>
   </template>
 
-  <!-- 篩選與排序 -->
-  <dialog id="filterDialog">
-    <form id="filterForm" class="fields">
-      <h2>篩選與排序</h2>
-      <label for="filterMember">成員</label>
-      <select id="filterMember"></select>
-      <label for="filterType">類型</label>
-      <select id="filterType"></select>
-      <label for="filterWork">來源（作品）</label>
-      <select id="filterWork"></select>
-      <label for="filterRating">星數</label>
-      <select id="filterRating">
-        <option value="">不限</option>
-        <option value="5">5 星</option>
-        <option value="4">4 星</option>
-        <option value="3">3 星</option>
-        <option value="2">2 星</option>
-        <option value="1">1 星</option>
-      </select>
-      <label for="sortSelect">排序</label>
-      <select id="sortSelect">
-        <option value="newest">新增時間：新到舊</option>
-        <option value="oldest">新增時間：舊到新</option>
-        <option value="ratingHigh">星數：高到低</option>
-        <option value="ratingLow">星數：低到高</option>
-      </select>
-      <div class="actions">
-        <button type="button" id="filterClear">清除條件</button>
-        <button type="submit" class="primary">套用</button>
-      </div>
-    </form>
-  </dialog>
-
   <!-- 統計 -->
   <dialog id="statsDialog">
     <h2>統計</h2>
@@ -210,8 +196,8 @@
     </form>
   </dialog>
 
-  <script src="db.js?v=3"></script>
-  <script src="app.js?v=3"></script>
-  <script src="backup.js?v=3"></script>
+  <script src="db.js?v=4"></script>
+  <script src="app.js?v=4"></script>
+  <script src="backup.js?v=4"></script>
 </body>
 </html>

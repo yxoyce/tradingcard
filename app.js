@@ -116,10 +116,9 @@ function renderGallery() {
   const shown = visibleCards();
   const total = shown.reduce((sum, card) => sum + quantityOf(card), 0);
   const filtered = filterCount() > 0;
-  $('filterButton').classList.toggle('active', filtered);
-  $('filterButton').textContent = filtered ? `篩選中（${filterCount()}）` : '篩選排序';
+  refreshFilterBar();
   $('emptyHint').textContent = state.cards.length
-    ? '沒有符合條件的卡片，按「篩選中」可以清除條件。'
+    ? '沒有符合條件的卡片，按「清除篩選」可以看全部。'
     : '還沒有卡片，按下方「新增」開始收藏。';
   $('grid').replaceChildren(...cells);
   $('grid').hidden = entries.length === 0;
@@ -478,46 +477,49 @@ $('addForm').onsubmit = async (event) => {
 };
 
 // ---------- 篩選與排序 ----------
+const FILTERS = { member: 'filterMember', type: 'filterType', work: 'filterWork', rating: 'filterRating' };
+
 function resetFilter() {
   state.filter = { member: '', type: '', work: '', rating: '' };
   state.page = 0;
 }
 
-function fillFilter(id, items, selected, extra = []) {
+function fillFilter(id, allLabel, items, extra = []) {
   $(id).replaceChildren(
-    new Option('不限', ''),
+    new Option(allLabel, ''),
     ...extra,
     ...items.map((item) => new Option(item.name, item.id)),
   );
-  $(id).value = selected;
 }
 
-$('filterButton').onclick = () => {
-  fillFilter('filterMember', state.members, state.filter.member);
-  fillFilter('filterType', state.types, state.filter.type);
-  fillFilter('filterWork', state.works, state.filter.work, [new Option('未指定作品', 'none')]);
-  $('filterRating').value = state.filter.rating;
+// 讓頁面上的下拉選單跟目前的條件一致
+function refreshFilterBar() {
+  fillFilter('filterMember', '全部成員', state.members);
+  fillFilter('filterType', '全部類型', state.types);
+  fillFilter('filterWork', '全部作品', state.works, [new Option('未指定作品', 'none')]);
+  Object.entries(FILTERS).forEach(([key, id]) => {
+    $(id).value = state.filter[key];
+    $(id).classList.toggle('active', Boolean(state.filter[key]));
+  });
   $('sortSelect').value = state.sort;
-  $('filterDialog').showModal();
-};
+  $('filterClear').disabled = filterCount() === 0;
+}
 
-$('filterForm').onsubmit = (event) => {
-  event.preventDefault();
-  state.filter = {
-    member: $('filterMember').value,
-    type: $('filterType').value,
-    work: $('filterWork').value,
-    rating: $('filterRating').value,
+// 一選就套用
+Object.entries(FILTERS).forEach(([key, id]) => {
+  $(id).onchange = () => {
+    state.filter[key] = $(id).value;
+    state.page = 0;
+    renderGallery();
   };
+});
+$('sortSelect').onchange = () => {
   state.sort = $('sortSelect').value;
   state.page = 0;
-  $('filterDialog').close();
   renderGallery();
 };
-
 $('filterClear').onclick = () => {
   resetFilter();
-  $('filterDialog').close();
   renderGallery();
 };
 

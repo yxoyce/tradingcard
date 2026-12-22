@@ -241,3 +241,11 @@ textarea, input[type="date"] { width: 100%; }
 table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
 th, td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; }
 th:first-child, td:first-child { text-align: left; word-break: break-word; }
+
+/* ---------- 第 4 版新增 ---------- */
+#filterBar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+#filterBar select, #filterBar button, .toolbar button { min-height: 40px; padding: 4px 6px; font-size: 0.9rem; }
+#filterBar select.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.toolbar button { padding: 4px 16px; }
+#driveLink { color: var(--accent); text-align: center; padding: 8px; }
+@media (min-width: 700px) { #filterBar { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
